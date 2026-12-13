@@ -1,0 +1,153 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated CloudPlay player profile and active membership tier.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "gamerTag": { "type": "string", "description": "Public display handle shown in queue and sessions." },
+        "membershipTier": { "type": "string", "enum": ["FREE", "PRO", "ULTRA"], "description": "Active membership level." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "gamerTag", "membershipTier", "createdAt", "updatedAt"]
+    },
+    "CloudServer": {
+      "title": "CloudServer",
+      "description": "Cloud gaming GPU server node and real-time slot capacity.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Node identifier e.g. US-WEST-RTX4090-01." },
+        "region": { "type": "string", "description": "Cloud datacenter region." },
+        "gpuModel": { "type": "string", "description": "Hardware GPU specification." },
+        "tier": { "type": "string", "enum": ["STANDARD", "PRO", "ULTRA"], "description": "Minimum server tier class." },
+        "status": { "type": "string", "enum": ["ONLINE", "MAINTENANCE", "OFFLINE"], "description": "Operational state." },
+        "maxCapacity": { "type": "integer", "description": "Maximum concurrent gaming sessions." },
+        "activeSessionsCount": { "type": "integer", "description": "Currently allocated sessions." },
+        "avgSessionSeconds": { "type": "integer", "description": "Average session turnaround duration in seconds." },
+        "publicVisible": { "type": "boolean", "description": "True when visible to players for queue routing." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["name", "region", "gpuModel", "tier", "status", "maxCapacity", "activeSessionsCount", "avgSessionSeconds", "publicVisible", "createdAt", "updatedAt"]
+    },
+    "QueueTicket": {
+      "title": "QueueTicket",
+      "description": "Real-time cloud gaming priority queue entry with heartbeat and grace-period recovery.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "gamerTag": { "type": "string", "description": "Non-PII gamer handle." },
+        "gameId": { "type": "string", "description": "Requested game identifier." },
+        "gameTitle": { "type": "string", "description": "Requested game title." },
+        "membershipTier": { "type": "string", "enum": ["FREE", "PRO", "ULTRA"], "description": "Membership level at enqueue time." },
+        "priorityWeight": { "type": "integer", "description": "Verified priority weight from tier_configs." },
+        "status": { "type": "string", "enum": ["WAITING", "READY", "CONNECTED", "CANCELLED", "EXPIRED"], "description": "Lifecycle status of the queue ticket." },
+        "activeQueue": { "type": "boolean", "description": "True while WAITING or READY in the live queue." },
+        "gracePeriodSeconds": { "type": "integer", "description": "Disconnect recovery window in seconds." },
+        "allocatedServerId": { "type": "string", "description": "Assigned GPU server document ID when allocated." },
+        "allocatedServerName": { "type": "string", "description": "Assigned GPU server display name." },
+        "sessionId": { "type": "string", "description": "Allocated gaming session ID." },
+        "lastHeartbeatAt": { "type": "string", "format": "date-time", "description": "Latest client heartbeat timestamp." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when user joined queue." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on latest update." }
+      },
+      "required": ["userId", "gamerTag", "gameId", "gameTitle", "membershipTier", "priorityWeight", "status", "activeQueue", "gracePeriodSeconds", "lastHeartbeatAt", "createdAt", "updatedAt"]
+    },
+    "GamingSession": {
+      "title": "GamingSession",
+      "description": "Active or completed cloud gaming stream session bound to a GPU server slot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "gamerTag": { "type": "string", "description": "Non-PII gamer handle." },
+        "serverId": { "type": "string", "description": "Allocated server node ID." },
+        "serverName": { "type": "string", "description": "Allocated server node name." },
+        "gameId": { "type": "string", "description": "Game identifier." },
+        "gameTitle": { "type": "string", "description": "Game title." },
+        "membershipTier": { "type": "string", "enum": ["FREE", "PRO", "ULTRA"], "description": "Membership level." },
+        "status": { "type": "string", "enum": ["ACTIVE", "ENDED"], "description": "Session state." },
+        "maxDurationMinutes": { "type": "integer", "description": "Maximum allowed session duration in minutes." },
+        "lastHeartbeatAt": { "type": "string", "format": "date-time", "description": "Latest active stream heartbeat." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on session start." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." },
+        "endedAt": { "type": "string", "format": "date-time", "description": "Optional server timestamp when session ended." }
+      },
+      "required": ["userId", "gamerTag", "serverId", "serverName", "gameId", "gameTitle", "membershipTier", "status", "maxDurationMinutes", "lastHeartbeatAt", "createdAt", "updatedAt"]
+    },
+    "TierConfig": {
+      "title": "TierConfig",
+      "description": "Membership priority and session duration configuration managed by admins.",
+      "type": "object",
+      "properties": {
+        "tierId": { "type": "string", "enum": ["FREE", "PRO", "ULTRA"] },
+        "label": { "type": "string" },
+        "priorityWeight": { "type": "integer" },
+        "maxSessionMinutes": { "type": "integer" },
+        "allowedServerTiers": { "type": "string", "description": "Comma-separated allowed server tiers." },
+        "description": { "type": "string" },
+        "publicVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tierId", "label", "priorityWeight", "maxSessionMinutes", "allowedServerTiers", "description", "publicVisible", "createdAt", "updatedAt"]
+    },
+    "QueueSystemConfig": {
+      "title": "QueueSystemConfig",
+      "description": "Global queue scheduling and grace period parameters.",
+      "type": "object",
+      "properties": {
+        "gracePeriodSeconds": { "type": "integer" },
+        "heartbeatIntervalSeconds": { "type": "integer" },
+        "agingBoostPerMinute": { "type": "integer" },
+        "autoAllocateEnabled": { "type": "boolean" },
+        "publicVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gracePeriodSeconds", "heartbeatIntervalSeconds", "agingBoostPerMinute", "autoAllocateEnabled", "publicVisible", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized CloudPlay cluster administrator record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "label": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Player profile and membership selection."
+    },
+    "/servers/{serverId}": {
+      "schema": { "$ref": "#/entities/CloudServer" },
+      "description": "GPU cloud gaming servers and live slot utilization."
+    },
+    "/queue_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/QueueTicket" },
+      "description": "Live priority queue entries and disconnect recovery state."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GamingSession" },
+      "description": "Active and ended cloud gaming stream sessions."
+    },
+    "/tier_configs/{tierId}": {
+      "schema": { "$ref": "#/entities/TierConfig" },
+      "description": "Membership priority weights and session limits."
+    },
+    "/system_config/{configId}": {
+      "schema": { "$ref": "#/entities/QueueSystemConfig" },
+      "description": "Global queue grace period and fairness settings."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Authorized administrator UIDs."
+    }
+  }
+}

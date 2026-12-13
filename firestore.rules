@@ -1,0 +1,283 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'paihi171@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.gamerTag is string && data.gamerTag.size() >= 2 && data.gamerTag.size() <= 32 &&
+             data.membershipTier in ['FREE', 'PRO', 'ULTRA'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudServer(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 48 &&
+             data.region is string && data.region.size() >= 2 && data.region.size() <= 32 &&
+             data.gpuModel is string && data.gpuModel.size() >= 2 && data.gpuModel.size() <= 48 &&
+             data.tier in ['STANDARD', 'PRO', 'ULTRA'] &&
+             data.status in ['ONLINE', 'MAINTENANCE', 'OFFLINE'] &&
+             data.maxCapacity is int && data.maxCapacity >= 1 && data.maxCapacity <= 64 &&
+             data.activeSessionsCount is int && data.activeSessionsCount >= 0 && data.activeSessionsCount <= data.maxCapacity &&
+             data.avgSessionSeconds is int && data.avgSessionSeconds >= 10 && data.avgSessionSeconds <= 86400 &&
+             data.publicVisible is bool && data.publicVisible == true &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQueueTicket(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.gamerTag is string && data.gamerTag.size() >= 2 && data.gamerTag.size() <= 32 &&
+             data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 64 &&
+             data.gameTitle is string && data.gameTitle.size() >= 1 && data.gameTitle.size() <= 64 &&
+             data.membershipTier in ['FREE', 'PRO', 'ULTRA'] &&
+             data.priorityWeight is int && data.priorityWeight >= 1 && data.priorityWeight <= 1000 &&
+             data.status in ['WAITING', 'READY', 'CONNECTED', 'CANCELLED', 'EXPIRED'] &&
+             data.activeQueue is bool &&
+             data.activeQueue == (data.status in ['WAITING', 'READY']) &&
+             data.gracePeriodSeconds is int && data.gracePeriodSeconds >= 15 && data.gracePeriodSeconds <= 600 &&
+             (!('allocatedServerId' in data) || (data.allocatedServerId is string && data.allocatedServerId.size() <= 128)) &&
+             (!('allocatedServerName' in data) || (data.allocatedServerName is string && data.allocatedServerName.size() <= 48)) &&
+             (!('sessionId' in data) || (data.sessionId is string && data.sessionId.size() <= 128)) &&
+             isValidTimestamp(data.lastHeartbeatAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGamingSession(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.gamerTag is string && data.gamerTag.size() >= 2 && data.gamerTag.size() <= 32 &&
+             data.serverId is string && isValidId(data.serverId) &&
+             data.serverName is string && data.serverName.size() >= 2 && data.serverName.size() <= 48 &&
+             data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 64 &&
+             data.gameTitle is string && data.gameTitle.size() >= 1 && data.gameTitle.size() <= 64 &&
+             data.membershipTier in ['FREE', 'PRO', 'ULTRA'] &&
+             data.status in ['ACTIVE', 'ENDED'] &&
+             data.maxDurationMinutes is int && data.maxDurationMinutes >= 5 && data.maxDurationMinutes <= 720 &&
+             isValidTimestamp(data.lastHeartbeatAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             (!('endedAt' in data) || isValidTimestamp(data.endedAt));
+    }
+
+    function isValidTierConfig(data) {
+      return data.tierId in ['FREE', 'PRO', 'ULTRA'] &&
+             data.label is string && data.label.size() >= 2 && data.label.size() <= 32 &&
+             data.priorityWeight is int && data.priorityWeight >= 1 && data.priorityWeight <= 1000 &&
+             data.maxSessionMinutes is int && data.maxSessionMinutes >= 5 && data.maxSessionMinutes <= 720 &&
+             data.allowedServerTiers is string && data.allowedServerTiers.size() >= 3 && data.allowedServerTiers.size() <= 48 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 160 &&
+             data.publicVisible is bool && data.publicVisible == true &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSystemConfig(data) {
+      return data.gracePeriodSeconds is int && data.gracePeriodSeconds >= 15 && data.gracePeriodSeconds <= 600 &&
+             data.heartbeatIntervalSeconds is int && data.heartbeatIntervalSeconds >= 5 && data.heartbeatIntervalSeconds <= 60 &&
+             data.agingBoostPerMinute is int && data.agingBoostPerMinute >= 0 && data.agingBoostPerMinute <= 50 &&
+             data.autoAllocateEnabled is bool &&
+             data.publicVisible is bool && data.publicVisible == true &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminMember(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.label is string && data.label.size() >= 2 && data.label.size() <= 64 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminUid) &&
+                       incoming().keys().hasAll(['userId', 'label', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'label', 'createdAt']) &&
+                       incoming().userId == adminUid &&
+                       isValidAdminMember(incoming());
+      allow update, delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'gamerTag', 'membershipTier', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'gamerTag', 'membershipTier', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           request.auth.uid == userId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['gamerTag', 'membershipTier', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /servers/{serverId} {
+      allow get: if isSignedIn() && isValidId(serverId) && (isAdmin() || existing().publicVisible == true);
+      allow list: if isSignedIn() && (isAdmin() || existing().publicVisible == true);
+      allow create: if isAdmin() && isValidId(serverId) &&
+                       incoming().keys().hasAll(['name', 'region', 'gpuModel', 'tier', 'status', 'maxCapacity', 'activeSessionsCount', 'avgSessionSeconds', 'publicVisible', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'region', 'gpuModel', 'tier', 'status', 'maxCapacity', 'activeSessionsCount', 'avgSessionSeconds', 'publicVisible', 'createdAt', 'updatedAt']) &&
+                       isValidCloudServer(incoming());
+      allow update: if isSignedIn() && isValidId(serverId) &&
+                       isValidCloudServer(incoming()) &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'region', 'gpuModel', 'tier', 'status', 'maxCapacity', 'activeSessionsCount', 'avgSessionSeconds', 'updatedAt'])) ||
+                         (
+                           (
+                             (existing().status == 'ONLINE' && incoming().activeSessionsCount == existing().activeSessionsCount + 1) ||
+                             incoming().activeSessionsCount == existing().activeSessionsCount - 1
+                           ) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['activeSessionsCount', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(serverId);
+    }
+
+    match /queue_tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (isAdmin() || existing().userId == request.auth.uid || existing().activeQueue == true);
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid || existing().activeQueue == true);
+      allow create: if isSignedIn() && isValidId(ticketId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'WAITING' &&
+                       incoming().activeQueue == true &&
+                       incoming().keys().hasAll(['userId', 'gamerTag', 'gameId', 'gameTitle', 'membershipTier', 'priorityWeight', 'status', 'activeQueue', 'gracePeriodSeconds', 'lastHeartbeatAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'gamerTag', 'gameId', 'gameTitle', 'membershipTier', 'priorityWeight', 'status', 'activeQueue', 'gracePeriodSeconds', 'lastHeartbeatAt', 'createdAt', 'updatedAt']) &&
+                       isValidQueueTicket(incoming()) &&
+                       (
+                         exists(/databases/$(database)/documents/tier_configs/$(incoming().membershipTier))
+                           ? get(/databases/$(database)/documents/tier_configs/$(incoming().membershipTier)).data.priorityWeight == incoming().priorityWeight
+                           : (
+                               (incoming().membershipTier == 'FREE' && incoming().priorityWeight == 10) ||
+                               (incoming().membershipTier == 'PRO' && incoming().priorityWeight == 50) ||
+                               (incoming().membershipTier == 'ULTRA' && incoming().priorityWeight == 100)
+                             )
+                       );
+      allow update: if isSignedIn() && isValidId(ticketId) &&
+                       isValidQueueTicket(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'activeQueue', 'priorityWeight', 'gracePeriodSeconds', 'allocatedServerId', 'allocatedServerName', 'sessionId', 'updatedAt'])) ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           !(existing().status in ['CONNECTED', 'CANCELLED', 'EXPIRED']) && (
+                             // Action: Heartbeat keep-alive
+                             (incoming().status == existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['lastHeartbeatAt', 'updatedAt'])) ||
+                             // Action: Cancel Queue
+                             (incoming().status == 'CANCELLED' && incoming().activeQueue == false && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'activeQueue', 'updatedAt'])) ||
+                             // Action: Promote & Connect when server slot allocated
+                             (incoming().status in ['READY', 'CONNECTED'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'activeQueue', 'allocatedServerId', 'allocatedServerName', 'sessionId', 'lastHeartbeatAt', 'updatedAt']))
+                           )
+                         ) ||
+                         (
+                           // Action: Grace-period expiry cleanup of disconnected user by scheduler
+                           existing().status == 'WAITING' &&
+                           request.time > existing().lastHeartbeatAt + duration.value(existing().gracePeriodSeconds, 's') &&
+                           incoming().status == 'EXPIRED' &&
+                           incoming().activeQueue == false &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'activeQueue', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    match /sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(sessionId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'ACTIVE' &&
+                       incoming().keys().hasAll(['userId', 'gamerTag', 'serverId', 'serverName', 'gameId', 'gameTitle', 'membershipTier', 'status', 'maxDurationMinutes', 'lastHeartbeatAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'gamerTag', 'serverId', 'serverName', 'gameId', 'gameTitle', 'membershipTier', 'status', 'maxDurationMinutes', 'lastHeartbeatAt', 'createdAt', 'updatedAt']) &&
+                       isValidGamingSession(incoming()) &&
+                       exists(/databases/$(database)/documents/servers/$(incoming().serverId));
+      allow update: if isSignedIn() && isValidId(sessionId) &&
+                       isValidGamingSession(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().serverId == existing().serverId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'maxDurationMinutes', 'endedAt', 'updatedAt'])) ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().status == 'ACTIVE' && (
+                             (incoming().status == 'ACTIVE' && incoming().diff(existing()).affectedKeys().hasOnly(['lastHeartbeatAt', 'updatedAt'])) ||
+                             (incoming().status == 'ENDED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endedAt', 'updatedAt']))
+                           )
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(sessionId);
+    }
+
+    match /tier_configs/{tierId} {
+      allow get: if isSignedIn() && isValidId(tierId) && (isAdmin() || existing().publicVisible == true);
+      allow list: if isSignedIn() && (isAdmin() || existing().publicVisible == true);
+      allow create: if isAdmin() && isValidId(tierId) &&
+                       incoming().tierId == tierId &&
+                       incoming().keys().hasAll(['tierId', 'label', 'priorityWeight', 'maxSessionMinutes', 'allowedServerTiers', 'description', 'publicVisible', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['tierId', 'label', 'priorityWeight', 'maxSessionMinutes', 'allowedServerTiers', 'description', 'publicVisible', 'createdAt', 'updatedAt']) &&
+                       isValidTierConfig(incoming());
+      allow update: if isAdmin() && isValidId(tierId) &&
+                       isValidTierConfig(incoming()) &&
+                       incoming().tierId == existing().tierId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['label', 'priorityWeight', 'maxSessionMinutes', 'allowedServerTiers', 'description', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(tierId);
+    }
+
+    match /system_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && (isAdmin() || existing().publicVisible == true);
+      allow list: if isSignedIn() && (isAdmin() || existing().publicVisible == true);
+      allow create: if isAdmin() && isValidId(configId) &&
+                       incoming().keys().hasAll(['gracePeriodSeconds', 'heartbeatIntervalSeconds', 'agingBoostPerMinute', 'autoAllocateEnabled', 'publicVisible', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['gracePeriodSeconds', 'heartbeatIntervalSeconds', 'agingBoostPerMinute', 'autoAllocateEnabled', 'publicVisible', 'createdAt', 'updatedAt']) &&
+                       isValidSystemConfig(incoming());
+      allow update: if isAdmin() && isValidId(configId) &&
+                       isValidSystemConfig(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['gracePeriodSeconds', 'heartbeatIntervalSeconds', 'agingBoostPerMinute', 'autoAllocateEnabled', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+  }
+}

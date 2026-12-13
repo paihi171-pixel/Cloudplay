@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">CloudPlay</string>
+    <string name="notification_channel_name">CloudPlay Queue Alerts</string>
+    <string name="notification_channel_desc">Real-time notifications when you are next in line or your cloud gaming server is ready.</string>
+    <string name="nav_play">Play</string>
+    <string name="nav_cluster">Servers</string>
+    <string name="nav_admin">Admin</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="finding_gaming_server">Finding Your Gaming Server…</string>
+    <string name="cancel_queue">CANCEL QUEUE</string>
+    <string name="end_session">END STREAM SESSION</string>
+</resources>

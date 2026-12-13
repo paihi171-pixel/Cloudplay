@@ -1,0 +1,6 @@
+{
+  "name": "CloudPlay",
+  "description": "Real-time cloud gaming queue, priority server allocation, and live infrastructure admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
